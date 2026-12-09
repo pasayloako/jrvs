@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>JARVIS — Personal AI Assistant</title>
+<title>JARVIS by Selov — Personal AI Assistant</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%23176cc5'/><circle cx='50' cy='50' r='30' fill='none' stroke='white' stroke-width='2'/><circle cx='50' cy='50' r='18' fill='none' stroke='white' stroke-width='1.5'/></svg>">
 <style>
   :root {
@@ -234,6 +234,8 @@
   }
   .btn-settings:hover { background: #242424; }
   .btn-settings svg { width: 18px; height: 18px; }
+  .credit { padding: 8px 10px 0; color: #65748a; font-size: 10px; letter-spacing: .2px; }
+  .credit strong { color: #9aa7b7; font-weight: 600; }
 
   /* ============ MAIN ============ */
   .main {
@@ -806,6 +808,7 @@
       </svg>
       Settings
     </button>
+    <div class="credit">Made by <strong>Selov</strong></div>
   </div>
 </aside>
 
@@ -860,12 +863,11 @@
       <button class="modal-close" id="settingsClose">×</button>
     </div>
     <div class="modal-body">
-      <p class="form-sub">Keys are saved in your local Jarvis settings.</p>
+      <p class="form-sub">API keys are saved in this browser only. Avoid shared devices.</p>
       <div class="form-section-title">AI Provider</div>
       <div class="form-group">
         <label>Chat provider</label>
         <select id="setProvider">
-          <option>Saqib's API</option>
           <option>Pollinations</option>
         </select>
       </div>
@@ -877,28 +879,6 @@
       <div class="form-group">
         <label>Pollinations model</label>
         <input type="text" id="setPollinationsModel" placeholder="openai/gpt-5-nano" />
-      </div>
-      <div class="form-divider"></div>
-      <div class="form-section-title">Voice &amp; Wake Word</div>
-      <div class="form-group">
-        <label>Wake word</label>
-        <input type="text" id="setWakeWord" placeholder="Jarvis" />
-      </div>
-      <label class="form-check">
-        <input type="checkbox" id="setWakeEnabled" checked />
-        Keep listening for wake word while minimized
-      </label>
-      <div class="form-divider"></div>
-      <div class="form-section-title">Search &amp; Media</div>
-      <div class="form-group">
-        <label>SerpApi key</label>
-        <input type="password" id="setSerpApiKey" placeholder="Your SerpApi key" />
-        <div class="help">Used for Google Search &amp; Google Lens. Get one at <a href="https://serpapi.com" target="_blank" rel="noopener">serpapi.com</a></div>
-      </div>
-      <div class="form-group">
-        <label>Gemini API key</label>
-        <input type="password" id="setGeminiKey" placeholder="Your Gemini API key" />
-        <div class="help">Used for audio/video analysis. Get one at <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a></div>
       </div>
       <div class="form-divider"></div>
       <div class="form-section-title">Your Profile</div>
@@ -936,18 +916,13 @@
   const STORAGE_KEY = "jarvis_settings_v1";
   const CONVOS_KEY = "jarvis_conversations_v1";
   const DEFAULT_SETTINGS = {
-    ai_provider: "Saqib's API",
+    ai_provider: "Pollinations",
     pollinations_api_key: "",
     pollinations_model: "openai/gpt-5-nano",
-    wake_word: "Jarvis",
-    wake_word_enabled: true,
-    serpapi_key: "",
-    gemini_api_key: "",
     user_name: "User",
     tts_voice: "Ryan (English)",
     speech_rate: 185,
   };
-  const SAQIB_API_URL = "https://saqib-free-ai-api.vercel.app/";
   const POLLINATIONS_API_URL = "https://gen.pollinations.ai/v1/chat/completions";
 
   const PERSONA = "You are JARVIS, a sleek, minimal personal AI assistant in the style of Tony Stark's Jarvis. " +
@@ -988,7 +963,10 @@
   function loadSettings() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? Object.assign({}, DEFAULT_SETTINGS, JSON.parse(raw)) : Object.assign({}, DEFAULT_SETTINGS);
+      const loaded = raw ? Object.assign({}, DEFAULT_SETTINGS, JSON.parse(raw)) : Object.assign({}, DEFAULT_SETTINGS);
+      // Older builds used a retired API endpoint that now returns Vercel 404s.
+      loaded.ai_provider = "Pollinations";
+      return loaded;
     } catch (_) {
       return Object.assign({}, DEFAULT_SETTINGS);
     }
@@ -1046,11 +1024,7 @@
     hudEl.className = "hud" + (state !== "ready" ? " " + state : "");
     statusChip.dataset.state = state;
     const labels = { ready: "Ready", listening: "Listening…", thinking: "Thinking…", error: "Error" };
-    if (state === "ready" && settings.wake_word_enabled) {
-      statusLabel.textContent = "Wake word · " + (settings.wake_word || "Jarvis");
-    } else {
-      statusLabel.textContent = labels[state] || state;
-    }
+    statusLabel.textContent = labels[state] || state;
   }
 
   function setThinking(value) {
@@ -1271,60 +1245,40 @@
 
   /* ============ AI API ============ */
   async function requestTextApi(prompt) {
-    if (settings.ai_provider === "Pollinations") {
-      if (!settings.pollinations_api_key) {
-        throw new Error("Add your Pollinations API key in Settings or switch to Saqib's API.");
-      }
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 60000);
-      try {
-        const res = await fetch(POLLINATIONS_API_URL, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + settings.pollinations_api_key,
-          },
-          body: JSON.stringify({
-            model: settings.pollinations_model || "openai/gpt-5-nano",
-            messages: [{ role: "user", content: prompt }],
-            stream: false,
-          }),
-          signal: controller.signal,
-        });
-        const payload = await res.json().catch(() => null);
-        if (res.status >= 400 || !payload) {
-          throw new Error((payload && payload.error) || ("Pollinations returned HTTP " + res.status + "."));
-        }
-        const choices = payload.choices || [];
-        let answer = choices[0] && choices[0].message && choices[0].message.content;
-        if (Array.isArray(answer)) {
-          answer = answer.map(p => p.text || "").join("");
-        }
-        if (typeof answer !== "string" || !answer.trim()) {
-          throw new Error("Pollinations returned no answer.");
-        }
-        return answer.trim();
-      } finally {
-        clearTimeout(timeout);
-      }
+    const apiKey = (settings.pollinations_api_key || "").trim();
+    if (!apiKey) {
+      throw new Error("Add your Pollinations API key in Settings to enable AI chat. Get one at enter.pollinations.ai/keys.");
     }
-
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 45000);
+    const timeout = setTimeout(() => controller.abort(), 60000);
     try {
-      const res = await fetch(SAQIB_API_URL, {
+      const res = await fetch(POLLINATIONS_API_URL, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: prompt }),
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + apiKey,
+        },
+        body: JSON.stringify({
+          model: settings.pollinations_model || "openai/gpt-5-nano",
+          messages: [{ role: "user", content: prompt }],
+          stream: false,
+        }),
         signal: controller.signal,
       });
       const payload = await res.json().catch(() => null);
+      const apiError = payload && payload.error;
+      const errorMessage = typeof apiError === "string" ? apiError :
+        (apiError && typeof apiError.message === "string" ? apiError.message : null);
       if (res.status >= 400 || !payload) {
-        throw new Error((payload && payload.error) || ("The Jarvis AI endpoint returned HTTP " + res.status + "."));
+        throw new Error(errorMessage || ("Pollinations returned HTTP " + res.status + ". Check your API key and model in Settings."));
       }
-      const answer = payload.response;
+      const choices = payload.choices || [];
+      let answer = choices[0] && choices[0].message && choices[0].message.content;
+      if (Array.isArray(answer)) {
+        answer = answer.map(part => part.text || "").join("");
+      }
       if (typeof answer !== "string" || !answer.trim()) {
-        throw new Error("The Jarvis AI endpoint returned no answer.");
+        throw new Error("Pollinations returned no answer.");
       }
       return answer.trim();
     } finally {
@@ -1634,13 +1588,9 @@
 
   /* ============ SETTINGS MODAL ============ */
   function openSettings() {
-    $("setProvider").value = settings.ai_provider || "Saqib's API";
+    $("setProvider").value = "Pollinations";
     $("setPollinationsKey").value = settings.pollinations_api_key || "";
     $("setPollinationsModel").value = settings.pollinations_model || "openai/gpt-5-nano";
-    $("setWakeWord").value = settings.wake_word || "Jarvis";
-    $("setWakeEnabled").checked = !!settings.wake_word_enabled;
-    $("setSerpApiKey").value = settings.serpapi_key || "";
-    $("setGeminiKey").value = settings.gemini_api_key || "";
     $("setUserName").value = settings.user_name || "User";
     $("setVoice").value = settings.tts_voice || "Ryan (English)";
     $("setSpeechRate").value = settings.speech_rate || 185;
@@ -1656,10 +1606,6 @@
     settings.ai_provider = $("setProvider").value;
     settings.pollinations_api_key = $("setPollinationsKey").value.trim();
     settings.pollinations_model = $("setPollinationsModel").value.trim() || "openai/gpt-5-nano";
-    settings.wake_word = $("setWakeWord").value.trim() || "Jarvis";
-    settings.wake_word_enabled = $("setWakeEnabled").checked;
-    settings.serpapi_key = $("setSerpApiKey").value.trim();
-    settings.gemini_api_key = $("setGeminiKey").value.trim();
     settings.user_name = $("setUserName").value.trim() || "User";
     settings.tts_voice = $("setVoice").value;
     settings.speech_rate = Number($("setSpeechRate").value) || 185;
@@ -1670,70 +1616,10 @@
     toast("Settings saved.", "success");
   }
 
-  /* ============ WAKE WORD (Web Speech API) ============ */
+  /* ============ MIC TOGGLE ============ */
   let recognition = null;
   let listening = false;
-  let wakeActive = false;
 
-  function startWakeListener() {
-    if (!settings.wake_word_enabled) return;
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { toast("Voice recognition isn't supported in this browser.", "error"); return; }
-    if (wakeActive) return;
-    try {
-      recognition = new SR();
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = "en-US";
-      let lastWakeAt = 0;
-      let awaitingUntil = 0;
-      const wakeWord = (settings.wake_word || "jarvis").toLowerCase();
-      recognition.onresult = (event) => {
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          const result = event.results[i];
-          if (!result.isFinal) continue;
-          const text = result[0].transcript.trim();
-          const now = Date.now();
-          const hasWake = text.toLowerCase().includes(wakeWord);
-          if (hasWake && now - lastWakeAt > 4000) {
-            lastWakeAt = now;
-            awaitingUntil = now + 8000;
-            setHudState("listening");
-            const cmd = text.replace(new RegExp("\\b" + wakeWord + "\\b[\\s,.:;!?-]*", "i"), "").trim();
-            if (cmd) handleWakeCommand(cmd);
-            setTimeout(() => { if (!thinking) setHudState("ready"); }, 3000);
-          } else if (now <= awaitingUntil) {
-            awaitingUntil = 0;
-            handleWakeCommand(text);
-          }
-        }
-      };
-      recognition.onerror = () => {};
-      recognition.onend = () => {
-        if (wakeActive) { try { recognition.start(); } catch (_) {} }
-      };
-      recognition.start();
-      wakeActive = true;
-    } catch (_) {}
-  }
-
-  function stopWakeListener() {
-    wakeActive = false;
-    if (recognition) {
-      try { recognition.stop(); } catch (_) {}
-      recognition = null;
-    }
-  }
-
-  function handleWakeCommand(command) {
-    if (thinking) return;
-    inputEl.value = "";
-    inputEl.value = command;
-    send(command);
-    setHudState("ready");
-  }
-
-  /* ============ MIC TOGGLE ============ */
   function toggleMic() {
     if (listening) {
       listening = false;
@@ -1794,10 +1680,7 @@
       if (e.ctrlKey && e.key === "j") { e.preventDefault(); toggleMic(); }
       if (e.ctrlKey && e.key === "l") { e.preventDefault(); startNewConversation(); }
     });
-    window.addEventListener("beforeunload", () => {
-      persistCurrentConversation();
-      stopWakeListener();
-    });
+    window.addEventListener("beforeunload", persistCurrentConversation);
   }
 
   /* ============ INIT ============ */
@@ -1820,7 +1703,6 @@
     if ("speechSynthesis" in window) {
       window.speechSynthesis.getVoices();
     }
-    setTimeout(() => { if (settings.wake_word_enabled) startWakeListener(); }, 800);
   }
 
   if (document.readyState === "loading") {

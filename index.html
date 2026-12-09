@@ -1,0 +1,1716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JARVIS by Selov — Personal AI Assistant</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='45' fill='%23176cc5'/><circle cx='50' cy='50' r='30' fill='none' stroke='white' stroke-width='2'/><circle cx='50' cy='50' r='18' fill='none' stroke='white' stroke-width='1.5'/></svg>">
+<style>
+  :root {
+    --bg: #090909;
+    --surface: #151515;
+    --surface-2: #1c1c1c;
+    --border: #2a2a2a;
+    --border-light: #383838;
+    --text: #f2f6fc;
+    --text-dim: #8c9aaf;
+    --text-muted: #65748a;
+    --accent: #176cc5;
+    --accent-glow: #4a9eff;
+    --accent-soft: #1a2b45;
+    --user-bubble: #222222;
+    --user-border: #3b3b3b;
+    --danger: #ff8190;
+    --success: #72d6b1;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --sidebar-w: 236px;
+    --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow: hidden;
+    display: flex;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ============ SIDEBAR ============ */
+  .sidebar {
+    width: var(--sidebar-w);
+    min-width: var(--sidebar-w);
+    background: #101010;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    padding: 0;
+    transition: transform var(--transition);
+  }
+  .brand {
+    padding: 23px 19px 4px;
+  }
+  .brand h1 {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    color: #f5f5f5;
+    background: linear-gradient(135deg, #f5f5f5, #4a9eff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .brand p {
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* HUD ring */
+  .hud-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 14px 0 10px;
+    position: relative;
+  }
+  .hud {
+    width: 112px;
+    height: 112px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .hud svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hud-core {
+    width: 74px;
+    height: 74px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 35%, #1e3a5f, #0d1117);
+    border: 1px solid #2a4a6a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    font-weight: 700;
+    color: #dedede;
+    z-index: 2;
+    box-shadow: 0 0 24px rgba(74, 158, 255, 0.15), inset 0 0 20px rgba(74, 158, 255, 0.08);
+    transition: box-shadow var(--transition);
+  }
+  .hud.listening .hud-core {
+    box-shadow: 0 0 36px rgba(114, 214, 177, 0.35), inset 0 0 24px rgba(114, 214, 177, 0.15);
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  .hud.thinking .hud-core {
+    box-shadow: 0 0 36px rgba(213, 191, 145, 0.35), inset 0 0 24px rgba(213, 191, 145, 0.12);
+  }
+  .hud.error .hud-core {
+    box-shadow: 0 0 36px rgba(255, 129, 144, 0.35), inset 0 0 24px rgba(255, 129, 144, 0.12);
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.04); }
+  }
+  .hud .ring-outer { animation: spin 12s linear infinite; transform-origin: 56px 56px; }
+  .hud .ring-mid { animation: spin-rev 8s linear infinite; transform-origin: 56px 56px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes spin-rev { to { transform: rotate(-360deg); } }
+  .hud.listening .ring-outer { animation-duration: 5s; }
+  .hud.thinking .ring-outer { animation-duration: 3s; }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 2px 18px 14px;
+  }
+
+  .section-label {
+    padding: 0 20px 8px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--text-muted);
+  }
+
+  .btn-new {
+    margin: 3px 12px;
+    padding: 11px 14px;
+    background: #252525;
+    border: 1px solid var(--border-light);
+    border-radius: 11px;
+    color: #eeeeee;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: background var(--transition), border-color var(--transition);
+    text-align: left;
+  }
+  .btn-new:hover { background: #303030; border-color: #4a4a4a; }
+  .btn-new svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+  .history {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 8px 6px;
+    scrollbar-width: thin;
+    scrollbar-color: #2a2a2a transparent;
+  }
+  .history::-webkit-scrollbar { width: 5px; }
+  .history::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 4px; }
+  .history-empty {
+    padding: 16px 12px;
+    font-size: 11px;
+    color: #555;
+    text-align: center;
+    font-style: italic;
+  }
+  .hist-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin: 2px 3px;
+    border-radius: 8px;
+    transition: background var(--transition);
+  }
+  .hist-item:hover { background: #1e1e1e; }
+  .hist-item.active { background: #292929; }
+  .hist-item button.hist-title {
+    flex: 1;
+    background: none;
+    border: none;
+    color: #d4d4d4;
+    font-family: inherit;
+    font-size: 11.5px;
+    text-align: left;
+    padding: 9px 10px;
+    cursor: pointer;
+    border-radius: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hist-item button.hist-del {
+    background: none;
+    border: none;
+    color: #777;
+    font-size: 17px;
+    cursor: pointer;
+    padding: 6px 9px;
+    border-radius: 8px;
+    line-height: 1;
+    transition: background var(--transition), color var(--transition);
+  }
+  .hist-item button.hist-del:hover { background: #3a2424; color: #ff8190; }
+
+  .sidebar-footer {
+    border-top: 1px solid var(--border);
+    padding: 10px 12px 14px;
+  }
+  .btn-settings {
+    width: 100%;
+    padding: 10px 10px;
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    color: #c2c2c2;
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: background var(--transition);
+    text-align: left;
+  }
+  .btn-settings:hover { background: #242424; }
+  .btn-settings svg { width: 18px; height: 18px; }
+  .credit { padding: 8px 10px 0; color: #65748a; font-size: 10px; letter-spacing: .2px; }
+  .credit strong { color: #9aa7b7; font-weight: 600; }
+
+  /* ============ MAIN ============ */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 18px 16px 0;
+    min-width: 0;
+    height: 100vh;
+  }
+  .topbar {
+    height: 56px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    padding: 0 17px;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-shrink: 0;
+  }
+  .topbar .title {
+    flex: 1;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    color: #a0a0a0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .status-chip {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: #242424;
+    border-radius: 20px;
+    padding: 7px 12px;
+    flex-shrink: 0;
+  }
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #777;
+    transition: background var(--transition), box-shadow var(--transition);
+  }
+  .status-chip[data-state="listening"] .status-dot { background: #72d6b1; box-shadow: 0 0 8px #72d6b1; }
+  .status-chip[data-state="thinking"] .status-dot { background: #d5bf91; box-shadow: 0 0 8px #d5bf91; animation: pulse-dot 1s infinite; }
+  .status-chip[data-state="error"] .status-dot { background: #ff8190; box-shadow: 0 0 8px #ff8190; }
+  @keyframes pulse-dot { 50% { opacity: 0.4; } }
+  .status-chip .label { font-size: 11px; color: #d0d0d0; white-space: nowrap; }
+  .btn-stop {
+    background: transparent;
+    border: 1px solid var(--border-light);
+    border-radius: 9px;
+    color: #d0d0d0;
+    font-family: inherit;
+    font-size: 11px;
+    padding: 8px 13px;
+    cursor: pointer;
+    transition: background var(--transition);
+    flex-shrink: 0;
+  }
+  .btn-stop:hover { background: #252525; }
+
+  /* ============ CHAT ============ */
+  .chat {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: #2a2a2a transparent;
+  }
+  .chat::-webkit-scrollbar { width: 6px; }
+  .chat::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 4px; }
+
+  .bubble {
+    max-width: 82%;
+    padding: 12px 16px;
+    border-radius: 14px;
+    font-size: 13px;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    animation: fadeUp 0.25s ease-out;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .bubble.user {
+    align-self: flex-end;
+    background: var(--user-bubble);
+    border: 1px solid var(--user-border);
+    color: #e8e8e8;
+    border-bottom-right-radius: 4px;
+  }
+  .bubble.jarvis {
+    align-self: flex-start;
+    background: #171717;
+    border: 1px solid #333;
+    color: #e8e8e8;
+    border-bottom-left-radius: 4px;
+  }
+  .bubble .speaker {
+    display: block;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    margin-bottom: 5px;
+    text-transform: uppercase;
+  }
+  .bubble.user .speaker { color: #6b8bb0; }
+  .bubble.jarvis .speaker { color: #c9a227; }
+
+  .bubble .typing {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    padding: 4px 0;
+  }
+  .typing span {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #555;
+    animation: bounce 1.2s infinite;
+  }
+  .typing span:nth-child(2) { animation-delay: 0.15s; }
+  .typing span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes bounce { 0%, 60%, 100% { transform: translateY(0); opacity: 0.4; } 30% { transform: translateY(-4px); opacity: 1; } }
+
+  /* Weather card */
+  .weather-card {
+    align-self: flex-start;
+    background: #181818;
+    border: 1px solid #363636;
+    border-radius: 18px;
+    padding: 16px 18px;
+    max-width: 82%;
+    animation: fadeUp 0.25s ease-out;
+  }
+  .weather-card .wc-top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 12px;
+  }
+  .weather-card .wc-icon { font-size: 40px; line-height: 1; }
+  .weather-card .wc-heading { flex: 1; }
+  .weather-card .wc-loc { font-size: 16px; font-weight: 700; color: #f3f6fb; }
+  .weather-card .wc-cond { font-size: 12px; color: #aab6c8; margin-top: 2px; }
+  .weather-card .wc-temp { font-size: 38px; font-weight: 800; color: #fff; }
+  .weather-card .wc-details {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: #171c24;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .weather-card .wc-fact { padding: 10px 12px; background: #171c24; }
+  .weather-card .wc-fact .k { font-size: 11px; color: #aab6c8; }
+  .weather-card .wc-fact .v { font-size: 14px; font-weight: 700; color: #f3f6fb; margin-top: 2px; }
+  .weather-card .wc-source { font-size: 10px; color: #8795a9; margin-top: 10px; }
+
+  /* Search results */
+  .results-card {
+    align-self: flex-start;
+    background: #11151c;
+    border: 1px solid #202733;
+    border-radius: 14px;
+    padding: 14px 16px;
+    max-width: 82%;
+    width: 82%;
+    animation: fadeUp 0.25s ease-out;
+  }
+  .results-card h3 { font-size: 15px; font-weight: 700; color: #f3f5f8; margin-bottom: 5px; }
+  .results-card .summary { font-size: 12px; color: #c3ccd8; margin-bottom: 6px; }
+  .results-card .source-line { font-size: 10px; color: #8e9aaa; margin-bottom: 10px; }
+  .result-item {
+    background: #171c24;
+    border: 1px solid #242c37;
+    border-radius: 10px;
+    padding: 8px 12px;
+    margin-bottom: 4px;
+  }
+  .result-item a {
+    font-size: 12px;
+    font-weight: 700;
+    color: #8eb9ff;
+    text-decoration: none;
+    display: block;
+    margin-bottom: 2px;
+  }
+  .result-item a:hover { text-decoration: underline; }
+  .result-item .snippet { font-size: 10.5px; color: #9aa5b4; }
+  .results-card .note { font-size: 10px; color: #8e9aaa; margin-top: 8px; }
+
+  /* Welcome */
+  .welcome {
+    margin: auto;
+    max-width: 560px;
+    width: 100%;
+    background: #181818;
+    border: 1px solid #333;
+    border-radius: 18px;
+    padding: 26px;
+    text-align: center;
+    animation: fadeUp 0.4s ease-out;
+  }
+  .welcome .wtag {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: #bdbdbd;
+    margin-bottom: 9px;
+  }
+  .welcome h2 {
+    font-size: 27px;
+    font-weight: 800;
+    color: #f3f3f3;
+    margin-bottom: 7px;
+  }
+  .welcome p { font-size: 13px; color: #9aaac0; margin-bottom: 22px; }
+  .welcome .cards {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .wcard {
+    background: #202020;
+    border: 1px solid #393939;
+    border-radius: 12px;
+    padding: 13px 14px;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    color: #e6e6e6;
+    transition: background var(--transition), border-color var(--transition), transform var(--transition);
+    min-height: 66px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .wcard:hover { background: #2c2c2c; border-color: #4a4a4a; transform: translateY(-1px); }
+  .wcard span { display: block; font-size: 10px; font-weight: 400; color: #888; margin-top: 3px; }
+
+  /* ============ COMPOSER ============ */
+  .composer-area {
+    flex-shrink: 0;
+    padding-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .attachment-bar {
+    display: none;
+    background: #1c1c1c;
+    border: 1px solid var(--border-light);
+    border-radius: 12px;
+    padding: 9px 12px;
+    align-items: center;
+    gap: 10px;
+    animation: fadeUp 0.2s ease-out;
+  }
+  .attachment-bar.visible { display: flex; }
+  .attachment-info { flex: 1; min-width: 0; }
+  .attachment-info .an { font-size: 12px; font-weight: 700; color: #dce3ec; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .attachment-info .no { font-size: 10px; color: #9aa7b7; margin-top: 2px; }
+  .btn-remove {
+    background: none;
+    border: none;
+    color: #aeb8c7;
+    font-family: inherit;
+    font-size: 11px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .btn-remove:hover { background: #242b36; }
+
+  .composer {
+    background: var(--surface);
+    border: 1px solid var(--border-light);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    padding: 8px;
+    gap: 7px;
+    transition: border-color var(--transition), box-shadow var(--transition);
+  }
+  .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(23, 108, 197, 0.15); }
+  .btn-attach, .btn-mic {
+    height: 38px;
+    min-width: 38px;
+    border-radius: 10px;
+    border: 1px solid var(--border-light);
+    background: #242424;
+    color: #eeeeee;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background var(--transition), border-color var(--transition);
+    flex-shrink: 0;
+  }
+  .btn-attach { padding: 0 14px; }
+  .btn-attach:hover, .btn-mic:hover { background: #303030; border-color: #4a4a4a; }
+  .btn-mic.recording {
+    background: #e53e3e;
+    border-color: #e53e3e;
+    animation: pulse 1.2s infinite;
+  }
+  .btn-mic svg { width: 18px; height: 18px; }
+
+  .composer input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    height: 42px;
+    padding: 0 8px;
+    min-width: 0;
+  }
+  .composer input::placeholder { color: #74849a; }
+
+  .btn-send {
+    height: 38px;
+    padding: 0 18px;
+    border-radius: 10px;
+    border: none;
+    background: #e5e5e5;
+    color: #171717;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    transition: background var(--transition);
+    flex-shrink: 0;
+  }
+  .btn-send:hover { background: #fff; }
+  .btn-send:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-send svg { width: 16px; height: 16px; }
+
+  /* ============ SETTINGS MODAL ============ */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.75);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 20px;
+  }
+  .modal-overlay.visible { display: flex; animation: fadeIn 0.15s ease-out; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .modal {
+    background: #0d0d0d;
+    border: 1px solid #2a2a2a;
+    border-radius: 16px;
+    width: 520px;
+    max-width: 100%;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    animation: slideUp 0.2s ease-out;
+  }
+  @keyframes slideUp { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 24px 14px;
+    border-bottom: 1px solid #1e1e1e;
+  }
+  .modal-head h2 { font-size: 18px; font-weight: 800; color: #f4f6fa; }
+  .modal-close {
+    background: none;
+    border: none;
+    color: #888;
+    font-size: 22px;
+    cursor: pointer;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-close:hover { background: #242424; color: #fff; }
+  .modal-body {
+    overflow-y: auto;
+    padding: 18px 24px 24px;
+    flex: 1;
+  }
+  .modal-body::-webkit-scrollbar { width: 6px; }
+  .modal-body::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 4px; }
+  .form-sub { font-size: 11px; color: #9aa5b4; margin-bottom: 16px; }
+  .form-group { margin-bottom: 14px; }
+  .form-group label {
+    display: block;
+    font-size: 12px;
+    color: #b0bac8;
+    margin-bottom: 5px;
+    font-weight: 500;
+  }
+  .form-group input, .form-group select {
+    width: 100%;
+    background: #151515;
+    border: 1px solid #383838;
+    border-radius: 9px;
+    padding: 10px 12px;
+    color: #f4f6fa;
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+    transition: border-color var(--transition);
+  }
+  .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+  .form-group .help { font-size: 10px; color: #7a8a9e; margin-top: 4px; }
+  .form-group .help a { color: #4a9eff; cursor: pointer; text-decoration: none; }
+  .form-group .help a:hover { text-decoration: underline; }
+  .form-check {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-top: 6px;
+    cursor: pointer;
+    font-size: 12px;
+    color: #d0d0d0;
+  }
+  .form-check input { width: 16px; height: 16px; accent-color: #cfcfcf; cursor: pointer; }
+  .form-divider { height: 1px; background: #1e1e1e; margin: 18px 0; }
+  .form-section-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #4a9eff;
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+  .modal-foot {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    padding: 14px 24px 18px;
+    border-top: 1px solid #1e1e1e;
+  }
+  .btn {
+    padding: 10px 18px;
+    border-radius: 9px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background var(--transition);
+  }
+  .btn-ghost { background: transparent; border-color: #383838; color: #d0d0d0; }
+  .btn-ghost:hover { background: #242424; }
+  .btn-primary { background: #e5e5e5; color: #171717; }
+  .btn-primary:hover { background: #fff; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #1e1e1e;
+    border: 1px solid #383838;
+    border-left: 3px solid #4a9eff;
+    border-radius: 10px;
+    padding: 12px 18px;
+    font-size: 12.5px;
+    color: #e8e8e8;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s, transform 0.25s;
+    z-index: 200;
+    max-width: 90vw;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+  }
+  .toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.error { border-left-color: #ff8190; }
+  .toast.success { border-left-color: #72d6b1; }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .sidebar { position: fixed; left: 0; z-index: 50; transform: translateX(-100%); box-shadow: 4px 0 24px rgba(0,0,0,0.5); }
+    .sidebar.open { transform: translateX(0); }
+    .main { padding: 12px; }
+    .bubble, .results-card, .weather-card { max-width: 92%; width: auto; }
+  }
+  @media (max-width: 600px) {
+    .welcome .cards { grid-template-columns: 1fr; }
+    .topbar .btn-stop { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ============ SIDEBAR ============ -->
+<aside class="sidebar" id="sidebar">
+  <div class="brand">
+    <h1>JARVIS</h1>
+    <p id="greeting">Personal assistant · User</p>
+  </div>
+
+  <div class="hud-wrap">
+    <div class="hud" id="hud">
+      <svg viewBox="0 0 112 112">
+        <circle cx="56" cy="56" r="46" fill="none" stroke="#303030" stroke-width="1"/>
+        <circle cx="56" cy="56" r="34" fill="none" stroke="#303030" stroke-width="1"/>
+        <g class="ring-outer">
+          <circle cx="56" cy="56" r="41" fill="none" stroke="#4a9eff" stroke-width="1.5"
+                  stroke-dasharray="72 186" stroke-linecap="round"/>
+        </g>
+        <g class="ring-mid">
+          <circle cx="56" cy="56" r="39" fill="none" stroke="#4a9eff" stroke-width="1"
+                  stroke-dasharray="52 193" stroke-linecap="round" opacity="0.6"/>
+        </g>
+        <g id="ticks"></g>
+      </svg>
+      <div class="hud-core" id="hudCore">J</div>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+  <div class="section-label">WORKSPACE</div>
+  <button class="btn-new" id="btnNewChat">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+    </svg>
+    New conversation
+  </button>
+
+  <div class="section-label" style="padding-top:18px">RECENT</div>
+  <div class="history" id="history">
+    <div class="history-empty">No conversations yet</div>
+  </div>
+
+  <div class="sidebar-footer">
+    <button class="btn-settings" id="btnSettings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+      Settings
+    </button>
+    <div class="credit">Made by <strong>Selov</strong></div>
+  </div>
+</aside>
+
+<!-- ============ MAIN ============ -->
+<main class="main">
+  <div class="topbar">
+    <div class="title" id="chatTitle">New conversation</div>
+    <div class="status-chip" id="statusChip" data-state="ready">
+      <span class="status-dot"></span>
+      <span class="label" id="statusLabel">Ready</span>
+    </div>
+    <button class="btn-stop" id="btnStop">Stop voice</button>
+  </div>
+
+  <div class="chat" id="chat"></div>
+
+  <div class="composer-area">
+    <div class="attachment-bar" id="attachmentBar">
+      <div class="attachment-info">
+        <div class="an" id="attachmentName">Image</div>
+        <div class="no" id="attachmentNotice">This file will be analyzed.</div>
+      </div>
+      <button class="btn-remove" id="btnRemoveAttachment">Remove</button>
+    </div>
+    <div class="composer">
+      <button class="btn-attach" id="btnAttach">Attach</button>
+      <input type="text" id="input" placeholder="Ask Jarvis anything…" autocomplete="off" />
+      <button class="btn-mic" id="btnMic" title="Voice input">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+          <line x1="12" y1="19" x2="12" y2="23"/>
+          <line x1="8" y1="23" x2="16" y2="23"/>
+        </svg>
+      </button>
+      <button class="btn-send" id="btnSend">
+        <span id="sendText">Send</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"/>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</main>
+
+<!-- ============ SETTINGS MODAL ============ -->
+<div class="modal-overlay" id="settingsOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Settings</h2>
+      <button class="modal-close" id="settingsClose">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="form-sub">API keys are saved in this browser only. Avoid shared devices.</p>
+      <div class="form-section-title">AI Provider</div>
+      <div class="form-group">
+        <label>Chat provider</label>
+        <select id="setProvider">
+          <option>Pollinations</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Pollinations API key</label>
+        <input type="password" id="setPollinationsKey" placeholder="pk_…" />
+        <div class="help">Get a key at <a href="https://enter.pollinations.ai/keys" target="_blank" rel="noopener">enter.pollinations.ai</a></div>
+      </div>
+      <div class="form-group">
+        <label>Pollinations model</label>
+        <input type="text" id="setPollinationsModel" placeholder="openai/gpt-5-nano" />
+      </div>
+      <div class="form-divider"></div>
+      <div class="form-section-title">Your Profile</div>
+      <div class="form-group">
+        <label>Your name</label>
+        <input type="text" id="setUserName" placeholder="User" />
+      </div>
+      <div class="form-group">
+        <label>Voice</label>
+        <select id="setVoice">
+          <option value="Ryan (English)">Ryan (English)</option>
+          <option value="Fasih (Urdu)">Fasih (Urdu)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Speech rate</label>
+        <input type="range" id="setSpeechRate" min="120" max="260" value="185" style="padding:0;background:transparent;border:none" />
+        <div class="help" id="speechRateLabel">185 words/min</div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="settingsCancel">Cancel</button>
+      <button class="btn btn-primary" id="settingsSave">Save settings</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ============ CONFIG ============ */
+  const STORAGE_KEY = "jarvis_settings_v1";
+  const CONVOS_KEY = "jarvis_conversations_v1";
+  const DEFAULT_SETTINGS = {
+    ai_provider: "Pollinations",
+    pollinations_api_key: "",
+    pollinations_model: "openai/gpt-5-nano",
+    user_name: "User",
+    tts_voice: "Ryan (English)",
+    speech_rate: 185,
+  };
+  const POLLINATIONS_API_URL = "https://gen.pollinations.ai/v1/chat/completions";
+
+  const PERSONA = "You are JARVIS, a sleek, minimal personal AI assistant in the style of Tony Stark's Jarvis. " +
+    "You are calm, precise, mildly witty and impeccably polite. Address the user as 'sir' or 'ma'am' occasionally, " +
+    "never excessively. Keep answers concise unless asked for detail. Do not use emojis. Understand Hindi, English, " +
+    "Urdu, and Hinglish, including Romanized Hindi/Urdu, informal spellings, and sentences that switch languages " +
+    "mid-sentence. When the user writes in Hinglish, answer naturally in Hinglish using Latin/Roman script, keeping " +
+    "common English terms as written. Match the user's language and script unless they ask for another one; never " +
+    "correct their spelling unless asked.";
+
+  /* ============ STATE ============ */
+  let settings = loadSettings();
+  let conversations = loadConversations();
+  let currentConversationId = null;
+  let memory = [];
+  let thinking = false;
+  let mediaPath = null;
+
+  /* ============ DOM REFS ============ */
+  const $ = (id) => document.getElementById(id);
+  const chatEl = $("chat");
+  const historyEl = $("history");
+  const inputEl = $("input");
+  const statusChip = $("statusChip");
+  const statusLabel = $("statusLabel");
+  const hudEl = $("hud");
+  const sendText = $("sendText");
+  const btnSend = $("btnSend");
+  const btnMic = $("btnMic");
+  const btnNewChat = $("btnNewChat");
+  const attachmentBar = $("attachmentBar");
+  const attachmentName = $("attachmentName");
+  const attachmentNotice = $("attachmentNotice");
+  const greetingEl = $("greeting");
+  const chatTitleEl = $("chatTitle");
+
+  /* ============ STORAGE ============ */
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const loaded = raw ? Object.assign({}, DEFAULT_SETTINGS, JSON.parse(raw)) : Object.assign({}, DEFAULT_SETTINGS);
+      // Older builds used a retired API endpoint that now returns Vercel 404s.
+      loaded.ai_provider = "Pollinations";
+      return loaded;
+    } catch (_) {
+      return Object.assign({}, DEFAULT_SETTINGS);
+    }
+  }
+  function saveSettings() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (_) {}
+  }
+  function loadConversations() {
+    try {
+      const raw = localStorage.getItem(CONVOS_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (_) { return []; }
+  }
+  function saveConversations() {
+    try {
+      const slim = conversations.slice(-100).map(c => ({
+        id: c.id, title: c.title,
+        messages: (c.messages || []).slice(-200),
+        updated: c.updated,
+      }));
+      localStorage.setItem(CONVOS_KEY, JSON.stringify(slim));
+    } catch (_) {}
+  }
+
+  /* ============ TOAST ============ */
+  let toastTimer = null;
+  function toast(message, type) {
+    const el = $("toast");
+    el.textContent = message;
+    el.className = "toast visible" + (type ? " " + type : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = "toast"; }, 3200);
+  }
+
+  /* ============ HUD TICKS ============ */
+  function buildTicks() {
+    const g = $("ticks");
+    if (!g) return;
+    let html = "";
+    for (let i = 0; i < 32; i++) {
+      const angle = (i * 11.25) * Math.PI / 180;
+      const inner = 48, outer = i % 4 === 0 ? 51 : 49;
+      const x1 = 56 + Math.cos(angle) * inner;
+      const y1 = 56 + Math.sin(angle) * inner;
+      const x2 = 56 + Math.cos(angle) * outer;
+      const y2 = 56 + Math.sin(angle) * outer;
+      html += `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" stroke="${i % 4 === 0 ? '#4a9eff' : '#303030'}" stroke-width="1"/>`;
+    }
+    g.innerHTML = html;
+  }
+
+  /* ============ STATE UI ============ */
+  function setHudState(state) {
+    hudEl.className = "hud" + (state !== "ready" ? " " + state : "");
+    statusChip.dataset.state = state;
+    const labels = { ready: "Ready", listening: "Listening…", thinking: "Thinking…", error: "Error" };
+    statusLabel.textContent = labels[state] || state;
+  }
+
+  function setThinking(value) {
+    thinking = value;
+    btnSend.disabled = value;
+    btnNewChat.disabled = value;
+    if (value) setHudState("thinking");
+  }
+
+  /* ============ WELCOME ============ */
+  function renderWelcome() {
+    const panel = document.createElement("div");
+    panel.className = "welcome";
+    panel.innerHTML = `
+      <div class="wtag">JARVIS</div>
+      <h2>What can I help you with?</h2>
+      <p>Ask a question, look something up, or bring a file to search.</p>
+      <div class="cards">
+        <button class="wcard" data-prompt="Give me a clear overview of how black holes work.">Explore a topic<span>Give me a clear overview of how black holes work.</span></button>
+        <button class="wcard" data-prompt="Search the web for the latest space discoveries.">Search the web<span>Find the latest space discoveries.</span></button>
+        <button class="wcard" data-prompt="What is the weather in Tokyo?">Check the weather<span>Current conditions in Tokyo.</span></button>
+        <button class="wcard" data-prompt="__ATTACH__">Search with media<span>Attach an image, audio, or video.</span></button>
+      </div>`;
+    panel.querySelectorAll(".wcard").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const p = btn.dataset.prompt;
+        if (p === "__ATTACH__") { chooseMedia(); return; }
+        inputEl.value = p;
+        sendFromInput();
+      });
+    });
+    chatEl.appendChild(panel);
+  }
+
+  /* ============ BUBBLES ============ */
+  function appendBubble(text, who, opts) {
+    opts = opts || {};
+    const welcome = chatEl.querySelector(".welcome");
+    if (welcome) welcome.remove();
+
+    const bubble = document.createElement("div");
+    bubble.className = "bubble " + who;
+
+    if (opts.typing) {
+      bubble.innerHTML = '<span class="speaker">' + (who === "user" ? "You" : "Jarvis") + '</span>' +
+        '<span class="typing"><span></span><span></span><span></span></span>';
+    } else {
+      const speaker = who === "user" ? "You" : "Jarvis";
+      bubble.innerHTML = '<span class="speaker">' + speaker + '</span>';
+      bubble.appendChild(document.createTextNode(cleanDisplayText(text || "")));
+    }
+    chatEl.appendChild(bubble);
+    chatEl.scrollTop = chatEl.scrollHeight;
+    return bubble;
+  }
+
+  function cleanDisplayText(text) {
+    return String(text)
+      .replace(/\*\*(.*?)\*\*/gs, "$1")
+      .replace(/__(.*?)__/gs, "$1")
+      .replace(/(?<!\*)\*(?!\*)([^*\n]+)(?<!\*)\*(?!\*)/g, "$1")
+      .replace(/(?<!_)_(?!_)([^_\n]+)(?<!_)_(?!_)/g, "$1")
+      .replace(/```/g, "")
+      .replace(/`/g, "");
+  }
+
+  /* ============ WEATHER CARD ============ */
+  function appendWeatherCard(weather) {
+    const welcome = chatEl.querySelector(".welcome");
+    if (welcome) welcome.remove();
+    const card = document.createElement("div");
+    card.className = "weather-card";
+    card.innerHTML = `
+      <div class="wc-top">
+        <div class="wc-icon">${weather.icon || "🌤"}</div>
+        <div class="wc-heading">
+          <div class="wc-loc">${weather.location || ""}</div>
+          <div class="wc-cond">${weather.condition || ""}</div>
+        </div>
+        <div class="wc-temp">${weather.temperature}°</div>
+      </div>
+      <div class="wc-details">
+        <div class="wc-fact"><div class="k">Feels like</div><div class="v">${weather.feels_like}°</div></div>
+        <div class="wc-fact"><div class="k">Humidity</div><div class="v">${weather.humidity}%</div></div>
+        <div class="wc-fact"><div class="k">Wind</div><div class="v">${weather.wind} km/h</div></div>
+      </div>
+      <div class="wc-source">Current conditions · Open-Meteo</div>`;
+    chatEl.appendChild(card);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+
+  /* ============ RESULTS CARD ============ */
+  function appendResultsCard(payload) {
+    const welcome = chatEl.querySelector(".welcome");
+    if (welcome) welcome.remove();
+    const card = document.createElement("div");
+    card.className = "results-card";
+    const resultsHtml = (payload.results || []).map(item => {
+      if (!/^https?:\/\//.test(item.link || "")) return "";
+      return `<div class="result-item">
+        <a href="${escapeHtml(item.link)}" target="_blank" rel="noopener">${escapeHtml(item.title || item.link)}</a>
+        ${item.snippet ? `<div class="snippet">${escapeHtml(item.snippet)}</div>` : ""}
+      </div>`;
+    }).join("") || `<div class="snippet">No web results found.</div>`;
+    card.innerHTML = `
+      <h3>Media search</h3>
+      <div class="summary">${escapeHtml(payload.summary || "")}</div>
+      <div class="source-line">Found using: ${escapeHtml(payload.source || "")}</div>
+      ${resultsHtml}
+      <div class="note">${escapeHtml(payload.note || "Verify matches on the linked pages.")}</div>`;
+    chatEl.appendChild(card);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
+
+  /* ============ CONVERSATIONS ============ */
+  function getCurrentConversation() {
+    return conversations.find(c => c.id === currentConversationId) || null;
+  }
+
+  function persistCurrentConversation(newUserText) {
+    let convo = getCurrentConversation();
+    if (!convo) {
+      convo = {
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2),
+        title: "New conversation",
+        messages: [],
+        updated: new Date().toISOString(),
+      };
+      conversations.push(convo);
+      currentConversationId = convo.id;
+    }
+    convo.messages = memory.slice();
+    convo.updated = new Date().toISOString();
+    if (newUserText && convo.title === "New conversation") {
+      const t = newUserText.replace(/\s+/g, " ").trim();
+      convo.title = t.slice(0, 46) + (t.length > 46 ? "…" : "");
+      chatTitleEl.textContent = convo.title;
+    }
+    saveConversations();
+    renderHistory();
+  }
+
+  function showConversation() {
+    chatEl.innerHTML = "";
+    const convo = getCurrentConversation();
+    chatTitleEl.textContent = convo ? convo.title : "New conversation";
+    memory = convo ? (convo.messages || []).slice() : [];
+    if (memory.length === 0) {
+      renderWelcome();
+    } else {
+      memory.forEach(msg => {
+        appendBubble(msg.content || "", msg.role === "user" ? "user" : "jarvis");
+      });
+    }
+    renderHistory();
+  }
+
+  function startNewConversation() {
+    if (thinking) return;
+    persistCurrentConversation();
+    currentConversationId = null;
+    memory = [];
+    showConversation();
+  }
+
+  function switchConversation(id) {
+    if (thinking || id === currentConversationId) return;
+    persistCurrentConversation();
+    const convo = conversations.find(c => c.id === id);
+    if (!convo) return;
+    currentConversationId = id;
+    convo.updated = new Date().toISOString();
+    saveConversations();
+    showConversation();
+  }
+
+  function deleteConversation(id) {
+    if (thinking) return;
+    const convo = conversations.find(c => c.id === id);
+    if (!convo) return;
+    if (!confirm(`Delete "${convo.title || "New conversation"}" and its messages?`)) return;
+    conversations = conversations.filter(c => c.id !== id);
+    if (currentConversationId === id) {
+      currentConversationId = null;
+      memory = [];
+      showConversation();
+    } else {
+      renderHistory();
+    }
+    saveConversations();
+  }
+
+  function renderHistory() {
+    if (conversations.length === 0) {
+      historyEl.innerHTML = '<div class="history-empty">No conversations yet</div>';
+      return;
+    }
+    const recent = conversations.slice().sort((a, b) => (b.updated || "").localeCompare(a.updated || "")).slice(0, 60);
+    historyEl.innerHTML = "";
+    recent.forEach(c => {
+      const title = c.title || "New conversation";
+      const display = title.length <= 28 ? title : title.slice(0, 27).trim() + "…";
+      const item = document.createElement("div");
+      item.className = "hist-item" + (c.id === currentConversationId ? " active" : "");
+      item.innerHTML = `<button class="hist-title" title="${escapeHtml(title)}">${escapeHtml(display)}</button>` +
+                       `<button class="hist-del" title="Delete">×</button>`;
+      item.querySelector(".hist-title").addEventListener("click", () => switchConversation(c.id));
+      item.querySelector(".hist-del").addEventListener("click", () => deleteConversation(c.id));
+      historyEl.appendChild(item);
+    });
+  }
+
+  /* ============ AI API ============ */
+  async function requestTextApi(prompt) {
+    const apiKey = (settings.pollinations_api_key || "").trim();
+    if (!apiKey) {
+      throw new Error("Add your Pollinations API key in Settings to enable AI chat. Get one at enter.pollinations.ai/keys.");
+    }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 60000);
+    try {
+      const res = await fetch(POLLINATIONS_API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + apiKey,
+        },
+        body: JSON.stringify({
+          model: settings.pollinations_model || "openai/gpt-5-nano",
+          messages: [{ role: "user", content: prompt }],
+          stream: false,
+        }),
+        signal: controller.signal,
+      });
+      const payload = await res.json().catch(() => null);
+      const apiError = payload && payload.error;
+      const errorMessage = typeof apiError === "string" ? apiError :
+        (apiError && typeof apiError.message === "string" ? apiError.message : null);
+      if (res.status >= 400 || !payload) {
+        throw new Error(errorMessage || ("Pollinations returned HTTP " + res.status + ". Check your API key and model in Settings."));
+      }
+      const choices = payload.choices || [];
+      let answer = choices[0] && choices[0].message && choices[0].message.content;
+      if (Array.isArray(answer)) {
+        answer = answer.map(part => part.text || "").join("");
+      }
+      if (typeof answer !== "string" || !answer.trim()) {
+        throw new Error("Pollinations returned no answer.");
+      }
+      return answer.trim();
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  /* ============ ACTIONS (web equivalents) ============ */
+  function detectAction(text) {
+    const value = text.trim();
+    const lowered = value.toLowerCase();
+
+    let m = value.match(/\b(?:open|launch|start|go to)\s+(?:the\s+)?youtube(?:\s+(?:and\s+)?(?:search(?:\s+for)?|find|play)\s+(.+))?$/i);
+    if (m) return { type: "youtube", query: (m[1] || "").replace(/[ .?!]+$/, "").trim() };
+
+    m = value.match(/\b(?:search|find)\s+(?:on\s+)?youtube\s+(?:for\s+)?(.+)/i);
+    if (m) return { type: "youtube", query: m[1].replace(/[ .?!]+$/, "").trim() };
+
+    if (/\b(?:weather|forecast|temperature|rain|wind|mausam|baarish|barish)\b/i.test(lowered)) {
+      let loc = "";
+      const patterns = [
+        /\b(?:in|for|at|mein|me|par)\s+(.+?)(?:\s+(?:today|tomorrow|now|this week|aaj|kal|abhi)\b|[?.!,]|$)/i,
+        /\b(.+?)\s+(?:ka|ki|ke)\s+(?:weather|forecast|temperature|rain|wind|mausam|baarish|barish)\b/i,
+        /\b(.+?)\s+(?:mein|me)\s+(?:ka\s+)?(?:weather|forecast|temperature|rain|wind|mausam|baarish|barish)\b/i,
+      ];
+      for (const p of patterns) {
+        const mm = value.match(p);
+        if (mm && mm[1]) { loc = mm[1].replace(/[ ,.!?]+$/, "").trim(); break; }
+      }
+      return { type: "weather", query: loc };
+    }
+
+    if (/\b(?:search|look\s+up|google|find)\b/i.test(value)) {
+      m = value.match(/\b(?:search(?:\s+(?:online|the web))?(?:\s+for)?|look\s+up|google|find(?:\s+online)?)\s+(.+)/i);
+      if (m) return { type: "search", query: m[1].replace(/[ .?!]+$/, "").trim() };
+    }
+
+    m = value.match(/\bplay\s+(.+?)\s+(?:on|in)\s+youtube\b|\byoutube\s+(?:play|search)\s+(.+)/i);
+    if (m) return { type: "youtube", query: (m[1] || m[2] || "").replace(/[ .?!]+$/, "").trim() };
+
+    m = value.match(/^\s*(?:please\s+)?(?:open|launch|start|run)\s+(?:the\s+)?(.+?)(?:\s+app)?[?.!]*\s*$/i);
+    if (m) {
+      const name = m[1].replace(/\s+(?:application|app)$/i, "").trim();
+      if (/^(youtube|you tube)$/i.test(name)) return { type: "youtube", query: "" };
+      return { type: "app", query: name };
+    }
+    return null;
+  }
+
+  const WEB_APPS = {
+    "camera": "https://www.google.com/search?q=camera",
+    "webcam": "https://www.google.com/search?q=webcam",
+    "calculator": "https://www.google.com/search?q=calculator",
+    "calc": "https://www.google.com/search?q=calculator",
+    "notepad": "https://www.google.com/search?q=notepad+online",
+    "paint": "https://www.google.com/search?q=paint+online",
+    "file explorer": "https://www.google.com/search?q=file+explorer",
+    "explorer": "https://www.google.com/search?q=file+explorer",
+    "task manager": "https://www.google.com/search?q=task+manager",
+    "control panel": "https://www.google.com/search?q=control+panel",
+    "terminal": "https://www.google.com/search?q=terminal+online",
+    "command prompt": "https://www.google.com/search?q=command+prompt+online",
+    "settings": "https://www.google.com/search?q=settings",
+    "google": "https://www.google.com/",
+    "google chrome": "https://www.google.com/chrome/",
+    "chrome": "https://www.google.com/chrome/",
+    "microsoft edge": "https://www.microsoft.com/edge",
+    "edge": "https://www.microsoft.com/edge",
+    "firefox": "https://www.mozilla.org/firefox/",
+    "spotify": "https://open.spotify.com/",
+    "discord": "https://discord.com/app",
+    "gmail": "https://mail.google.com/",
+    "google maps": "https://maps.google.com/",
+    "maps": "https://maps.google.com/",
+  };
+
+  async function getWeather(city) {
+    if (!city) return { type: "message", text: "Which city?" };
+    const geoRes = await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" +
+      encodeURIComponent(city) + "&count=1&language=en&format=json");
+    const geo = await geoRes.json();
+    const places = (geo && geo.results) || [];
+    if (places.length === 0) return { type: "message", text: "I couldn't find a location named " + city + "." };
+    const place = places[0];
+    const wxRes = await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + place.latitude +
+      "&longitude=" + place.longitude +
+      "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto");
+    const wx = await wxRes.json();
+    const cur = wx.current;
+    const desc = WEATHER_CODES[cur.weather_code] || "current conditions";
+    const code = cur.weather_code;
+    let icon = "🌧";
+    if (code === 0) icon = "☀";
+    else if (code === 1 || code === 2) icon = "⛅";
+    else if (code === 3 || code === 45 || code === 48) icon = "☁";
+    else if ([71,73,75,77,85,86].includes(code)) icon = "❄";
+    else if (code >= 95) icon = "⛈";
+    else if ([51,53,55,56,57].includes(code)) icon = "🌦";
+    const t = Math.round(cur.temperature_2m);
+    const fl = Math.round(cur.apparent_temperature);
+    const loc = [place.name, place.country].filter(Boolean).join(", ");
+    return {
+      type: "weather",
+      location: loc,
+      condition: desc.replace(/\b\w/g, c => c.toUpperCase()),
+      icon,
+      temperature: t,
+      feels_like: fl,
+      humidity: cur.relative_humidity_2m,
+      wind: Math.round(cur.wind_speed_10m),
+      summary: `Current weather in ${loc}: ${desc}, ${t}°C, feels like ${fl}°C, humidity ${cur.relative_humidity_2m}%, wind ${Math.round(cur.wind_speed_10m)} km/h.`,
+    };
+  }
+  const WEATHER_CODES = {
+    0: "clear sky", 1: "mainly clear", 2: "partly cloudy", 3: "overcast",
+    45: "fog", 48: "freezing fog", 51: "light drizzle", 53: "moderate drizzle",
+    55: "dense drizzle", 56: "light freezing drizzle", 57: "dense freezing drizzle",
+    61: "light rain", 63: "moderate rain", 65: "heavy rain",
+    66: "light freezing rain", 67: "heavy freezing rain", 71: "light snow",
+    73: "moderate snow", 75: "heavy snow", 77: "snow grains", 80: "rain showers",
+    81: "moderate rain showers", 82: "heavy rain showers", 95: "thunderstorm",
+    85: "snow showers", 86: "heavy snow showers",
+    96: "thunderstorm with hail", 99: "thunderstorm with heavy hail",
+  };
+
+  async function runAction(action) {
+    switch (action.type) {
+      case "weather": {
+        const wx = await getWeather(action.query);
+        if (wx.type === "weather") {
+          appendWeatherCard(wx);
+          memory.push({ role: "assistant", content: wx.summary });
+          persistCurrentConversation();
+        } else {
+          appendBubble(wx.text, "jarvis");
+          memory.push({ role: "assistant", content: wx.text });
+          persistCurrentConversation();
+        }
+        break;
+      }
+      case "youtube": {
+        if (action.query) {
+          window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(action.query), "_blank", "noopener");
+          const msg = "Searching YouTube for " + action.query + ".";
+          appendBubble(msg, "jarvis");
+          memory.push({ role: "assistant", content: msg });
+          persistCurrentConversation();
+        } else {
+          window.open("https://www.youtube.com/", "_blank", "noopener");
+          const msg = "Opening YouTube.";
+          appendBubble(msg, "jarvis");
+          memory.push({ role: "assistant", content: msg });
+          persistCurrentConversation();
+        }
+        break;
+      }
+      case "search": {
+        window.open("https://www.google.com/search?q=" + encodeURIComponent(action.query), "_blank", "noopener");
+        const msg = "Searching for " + action.query + ".";
+        appendBubble(msg, "jarvis");
+        memory.push({ role: "assistant", content: msg });
+        persistCurrentConversation();
+        break;
+      }
+      case "app": {
+        const key = action.query.toLowerCase();
+        const url = WEB_APPS[key];
+        if (url) {
+          window.open(url, "_blank", "noopener");
+          const msg = "Opening " + action.query + ".";
+          appendBubble(msg, "jarvis");
+          memory.push({ role: "assistant", content: msg });
+        } else {
+          const msg = "I couldn't find a web equivalent for " + action.query + ".";
+          appendBubble(msg, "jarvis");
+          memory.push({ role: "assistant", content: msg });
+        }
+        persistCurrentConversation();
+        break;
+      }
+    }
+  }
+
+  /* ============ SEND ============ */
+  function sendFromInput() {
+    const text = inputEl.value.trim();
+    if (mediaPath) { startMediaSearch(text); return; }
+    if (!text) return;
+    inputEl.value = "";
+    send(text);
+  }
+
+  async function send(text) {
+    if (thinking) {
+      appendBubble("I'm still working on your previous request. Please try again shortly.", "jarvis");
+      return;
+    }
+    appendBubble(text, "user");
+    memory.push({ role: "user", content: text });
+    persistCurrentConversation(text);
+
+    const action = detectAction(text);
+    setThinking(true);
+    const typingBubble = appendBubble("", "jarvis", { typing: true });
+
+    try {
+      if (action) {
+        typingBubble.remove();
+        await runAction(action);
+      } else {
+        const transcript = memory.slice(-32).map(m => {
+          const speaker = m.role === "user" ? "User" : "Jarvis";
+          return speaker + ": " + (m.content || "");
+        }).join("\n\n");
+        const prompt = PERSONA + "\n\nContinue this conversation naturally. Understand Romanized Hindi/Urdu and Hinglish. " +
+          "Match the user's language and script. Use prior messages as context and answer the final user message. " +
+          "If the user asks you to search or act and that action is not available, say so plainly.\n\n" + transcript;
+        const answer = cleanDisplayText(await requestTextApi(prompt));
+        typingBubble.remove();
+        appendBubble(answer, "jarvis");
+        memory.push({ role: "assistant", content: answer });
+        persistCurrentConversation();
+        speak(answer);
+      }
+    } catch (err) {
+      typingBubble.remove();
+      const msg = "Error: " + (err && err.message ? err.message : String(err));
+      appendBubble(msg, "jarvis");
+      memory.push({ role: "assistant", content: msg });
+      persistCurrentConversation();
+      setHudState("error");
+      setTimeout(() => setHudState("ready"), 2200);
+    } finally {
+      setThinking(false);
+      if (!document.querySelector(".hud.error")) setHudState("ready");
+    }
+  }
+
+  /* ============ SPEECH ============ */
+  function speak(text) {
+    if (!("speechSynthesis" in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(cleanDisplayText(text));
+      u.rate = Math.max(0.5, Math.min(2, settings.speech_rate / 185));
+      const voices = window.speechSynthesis.getVoices();
+      const match = voices.find(v => /ryan|english/i.test(v.name));
+      if (match) u.voice = match;
+      window.speechSynthesis.speak(u);
+    } catch (_) {}
+  }
+
+  /* ============ MEDIA ============ */
+  function chooseMedia() {
+    const fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.accept = "image/*,audio/*,video/*";
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      if (file.size > 100 * 1024 * 1024) { toast("Media files must be 100 MB or smaller.", "error"); return; }
+      mediaPath = file;
+      sendText.textContent = "Search";
+      inputEl.placeholder = "Add a search focus, or search the whole file…";
+      const kind = file.type.startsWith("image/") ? "Image" :
+                   file.type.startsWith("audio/") ? "Audio" : "Video";
+      attachmentName.textContent = kind + " · " + file.name;
+      attachmentNotice.textContent = kind === "Image"
+        ? "Image analysis is available in the desktop app."
+        : "File analysis is available in the desktop app.";
+      attachmentBar.classList.add("visible");
+    });
+    fileInput.click();
+  }
+
+  function removeMedia() {
+    mediaPath = null;
+    sendText.textContent = "Send";
+    inputEl.placeholder = "Ask Jarvis anything…";
+    attachmentBar.classList.remove("visible");
+  }
+
+  async function startMediaSearch(instruction) {
+    if (!mediaPath || thinking) return;
+    const kind = mediaPath.type.startsWith("image/") ? "image" :
+                 mediaPath.type.startsWith("audio/") ? "audio" : "video";
+    appendBubble("Search this " + kind + ": " + mediaPath.name + (instruction ? "\n" + instruction : ""), "user");
+    memory.push({ role: "user", content: "Search this " + kind + ": " + mediaPath.name });
+    persistCurrentConversation();
+    removeMedia();
+    inputEl.value = "";
+    setThinking(true);
+    const typing = appendBubble("", "jarvis", { typing: true });
+    try {
+      await new Promise(r => setTimeout(r, 600));
+      typing.remove();
+      const msg = "Media search requires the desktop Jarvis app (Google Lens + Gemini + SerpApi). " +
+                  "This web frontend can't upload media directly.";
+      appendBubble(msg, "jarvis");
+      memory.push({ role: "assistant", content: msg });
+      persistCurrentConversation();
+    } finally {
+      setThinking(false);
+      setHudState("ready");
+    }
+  }
+
+  /* ============ SETTINGS MODAL ============ */
+  function openSettings() {
+    $("setProvider").value = "Pollinations";
+    $("setPollinationsKey").value = settings.pollinations_api_key || "";
+    $("setPollinationsModel").value = settings.pollinations_model || "openai/gpt-5-nano";
+    $("setUserName").value = settings.user_name || "User";
+    $("setVoice").value = settings.tts_voice || "Ryan (English)";
+    $("setSpeechRate").value = settings.speech_rate || 185;
+    $("speechRateLabel").textContent = (settings.speech_rate || 185) + " words/min";
+    $("settingsOverlay").classList.add("visible");
+  }
+
+  function closeSettings() {
+    $("settingsOverlay").classList.remove("visible");
+  }
+
+  function saveSettingsFromForm() {
+    settings.ai_provider = $("setProvider").value;
+    settings.pollinations_api_key = $("setPollinationsKey").value.trim();
+    settings.pollinations_model = $("setPollinationsModel").value.trim() || "openai/gpt-5-nano";
+    settings.user_name = $("setUserName").value.trim() || "User";
+    settings.tts_voice = $("setVoice").value;
+    settings.speech_rate = Number($("setSpeechRate").value) || 185;
+    saveSettings();
+    greetingEl.textContent = "Personal assistant · " + settings.user_name;
+    if (!thinking) setHudState("ready");
+    closeSettings();
+    toast("Settings saved.", "success");
+  }
+
+  /* ============ MIC TOGGLE ============ */
+  let recognition = null;
+  let listening = false;
+
+  function toggleMic() {
+    if (listening) {
+      listening = false;
+      btnMic.classList.remove("recording");
+      if (!thinking) setHudState("ready");
+      if (recognition) { try { recognition.stop(); } catch (_) {} }
+      return;
+    }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { toast("Voice input isn't supported in this browser.", "error"); return; }
+    try {
+      const rec = new SR();
+      rec.lang = "en-US";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        listening = false;
+        btnMic.classList.remove("recording");
+        setHudState("ready");
+        if (transcript.trim()) send(transcript.trim());
+      };
+      rec.onerror = () => { listening = false; btnMic.classList.remove("recording"); setHudState("ready"); };
+      rec.onend = () => { listening = false; btnMic.classList.remove("recording"); };
+      rec.start();
+      listening = true;
+      btnMic.classList.add("recording");
+      setHudState("listening");
+    } catch (_) {
+      toast("Microphone unavailable.", "error");
+    }
+  }
+
+  /* ============ EVENT WIRING ============ */
+  function wireEvents() {
+    btnSend.addEventListener("click", sendFromInput);
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendFromInput(); }
+    });
+    $("btnStop").addEventListener("click", () => {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    });
+    btnNewChat.addEventListener("click", startNewConversation);
+    $("btnAttach").addEventListener("click", chooseMedia);
+    $("btnRemoveAttachment").addEventListener("click", removeMedia);
+    btnMic.addEventListener("click", toggleMic);
+    $("btnSettings").addEventListener("click", openSettings);
+    $("settingsClose").addEventListener("click", closeSettings);
+    $("settingsCancel").addEventListener("click", closeSettings);
+    $("settingsSave").addEventListener("click", saveSettingsFromForm);
+    $("settingsOverlay").addEventListener("click", (e) => {
+      if (e.target === $("settingsOverlay")) closeSettings();
+    });
+    $("setSpeechRate").addEventListener("input", (e) => {
+      $("speechRateLabel").textContent = e.target.value + " words/min";
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.ctrlKey && e.key === "j") { e.preventDefault(); toggleMic(); }
+      if (e.ctrlKey && e.key === "l") { e.preventDefault(); startNewConversation(); }
+    });
+    window.addEventListener("beforeunload", persistCurrentConversation);
+  }
+
+  /* ============ INIT ============ */
+  function init() {
+    buildTicks();
+    greetingEl.textContent = "Personal assistant · " + (settings.user_name || "User");
+    wireEvents();
+
+    const recent = conversations.slice().sort((a, b) => (b.updated || "").localeCompare(a.updated || ""));
+    if (recent.length > 0) {
+      currentConversationId = recent[0].id;
+      memory = (recent[0].messages || []).slice();
+      showConversation();
+    } else {
+      showConversation();
+    }
+    renderHistory();
+    setHudState("ready");
+
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.getVoices();
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>
